@@ -1,5 +1,6 @@
 import { authService, identityProvider } from './auth.mjs';
 import { sharedProfile, sharedProjects } from './public-profile.mjs';
+import { browseDatabase } from './database-browser.mjs';
 import { httpUrl, videoEmbed, validPeriod } from '../src/utils/media.mjs';
 import { createServer } from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
@@ -67,6 +68,10 @@ const server = createServer(async(req,res) => {
     if(req.method==='POST' && (url.pathname.startsWith('/api/auth/')||url.pathname==='/api/admin/review')) return send(200,await auth.route(req,res,url.pathname,await body(req),account));
     if(!account) fail('로그인이 필요합니다.',401);
     const actor=account.id;
+    if(req.method==='GET' && url.pathname==='/api/admin/database') {
+      if(account.role!=='admin') fail('관리자 권한이 필요합니다.',403);
+      return send(200,browseDatabase(db,url.searchParams));
+    }
     if(req.method==='GET' && url.pathname==='/api/admin/users') { if(account.role!=='admin') fail('관리자 권한이 필요합니다.',403); return send(200,{users:auth.users(),identityProvider}); }
     if(req.method==='POST') auth.guard(req,account);
     if(req.method==='GET' && url.pathname==='/api/state') return send(200,state(account));

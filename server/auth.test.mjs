@@ -19,7 +19,13 @@ test('approval, sessions, CSRF, privacy and server ownership enforcement',async(
   for(let i=0;i<100;i++){try{if((await fetch(`${origin}/api/health`)).ok)break;}catch{}await new Promise(r=>setTimeout(r,50));}
   assert.equal((await request('state',undefined,null,{'X-Demo-User':'admin'})).status,401);
   assert.equal((await request('action',{action:'delete',id:'x'})).status,401);
+  assert.equal((await request('admin/database')).status,401);
   const admin=await login('admin@test.com');
+  assert.equal((await request('admin/database',undefined,admin)).status,200);
+  const dbAccounts=await request('admin/database?table=accounts',undefined,admin);
+  assert.equal(dbAccounts.status,200);
+  assert.ok(dbAccounts.data.rows.every(row=>!('password' in row)));
+  assert.equal((await request('admin/database?table=sessions',undefined,admin)).status,400);
   const input={email:'student@test.com',password,realName:'학생',studentId:'2026001',department:'영상',role:'admin',status:'재학생',isVerified:true};
   assert.equal((await request('auth/signup',input)).status,200);
   assert.equal((await request('auth/signup',input)).status,409);
@@ -31,6 +37,8 @@ test('approval, sessions, CSRF, privacy and server ownership enforcement',async(
   assert.equal((await request('admin/review',{id:student.id,status:'approved'},admin,{Origin:'https://evil.example'})).status,403);
   assert.equal((await request('admin/review',{id:student.id,status:'approved'},admin)).status,200);
   const member=await login(input.email);
+  assert.equal((await request('admin/database',undefined,member)).status,403);
+  assert.equal((await request('admin/database?table=accounts&row=1',undefined,member)).status,403);
   assert.equal((await request('admin/users',undefined,member)).status,403);
   assert.equal((await request('admin/review',{id:student.id,status:'approved'},member)).status,403);
   const initial=(await request('state',undefined,admin)).data;
