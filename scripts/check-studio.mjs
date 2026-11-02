@@ -1,0 +1,14 @@
+import {readFileSync} from 'node:fs';
+const base=process.env.STUDIO_CHECK_URL||'http://127.0.0.1:18081';
+const password=readFileSync('.secrets/studio-credentials.txt','utf8').match(/Password: (.+)/)?.[1];
+if(!password)throw new Error('Studio credentials file is missing a password');
+const unauth=await fetch(base,{signal:AbortSignal.timeout(10000)});
+if(unauth.status!==401)throw new Error(`Studio authentication boundary failed: ${unauth.status}`);
+const headers={Authorization:'Basic '+Buffer.from('admin:'+password).toString('base64'),'Content-Type':'application/json'};
+const page=await fetch(base+'/project/default/editor',{headers,signal:AbortSignal.timeout(30000)});
+if(!page.ok)throw new Error(`Studio page failed: ${page.status}`);
+const query=await fetch(base+'/api/platform/pg-meta/default/query',{method:'POST',headers,body:JSON.stringify({query:'SELECT count(*)::int AS total FROM public.records'}),signal:AbortSignal.timeout(30000)});
+if(!query.ok)throw new Error(`Studio PostgreSQL query failed: ${query.status}`);
+const rows=await query.json();
+if(!Array.isArray(rows)||typeof rows[0]?.total!=='number')throw new Error('Unexpected Studio query result');
+console.log(`Studio authentication, editor page and PostgreSQL query passed (${rows[0].total} records).`);
