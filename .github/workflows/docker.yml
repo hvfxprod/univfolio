@@ -8,7 +8,16 @@ permissions:
 jobs:
   docker:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    services:
+      postgres-test:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: ci-test-only
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgres://postgres:ci-test-only@127.0.0.1:5432/postgres
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -17,8 +26,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run test:api
+      - run: npm run setup:database
       - name: Build and start
-        run: docker compose up -d --build --wait --wait-timeout 60
+        run: docker compose up -d --build --wait --wait-timeout 180
       - name: Smoke test
         run: |
           curl --fail http://localhost:8080/api/health
@@ -28,6 +38,8 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/state)" = "401"
           test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Origin: http://localhost:8080' -H 'Content-Type: application/json' --data '{"email":"smoke@example.test","password":"Smoke-test-only-123","realName":"Smoke","studentId":"test","department":"test"}' http://localhost:8080/api/auth/signup)" = "200"
           test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Origin: http://localhost:8080' -H 'Content-Type: application/json' --data '{"email":"smoke@example.test","password":"Smoke-test-only-123"}' http://localhost:8080/api/auth/login)" = "403"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:18081/)" = "401"
+          node --input-type=module -e "import fs from 'node:fs';const p=fs.readFileSync('.secrets/studio-credentials.txt','utf8').match(/Password: (.+)/)[1];const r=await fetch('http://localhost:18081/project/default/editor',{headers:{Authorization:'Basic '+Buffer.from('admin:'+p).toString('base64')}});if(!r.ok)throw Error('Studio HTTP '+r.status);"
       - name: Logs and cleanup
         if: always()
         run: |

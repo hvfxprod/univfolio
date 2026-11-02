@@ -1,5 +1,5 @@
-import {DatabaseSync} from 'node:sqlite';
-import {initAuth,createAccount} from './auth.mjs';
+import {createAccount} from './auth.mjs';
+import {testDatabase} from './test-database.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -11,9 +11,9 @@ import { once } from 'node:events';
 test('DB persistence, concurrent updates, revisions, validation and import', async () => {
   const folder=mkdtempSync(join(tmpdir(),'univfolio-api-'));
   const port=String(19000+Math.floor(Math.random()*10000));
-  const setup=new DatabaseSync(join(folder,'db.sqlite'));initAuth(setup);
+  const fixture=await testDatabase();const setup=fixture.db;
   await createAccount(setup,{email:'admin@example.com',password:'Test-password-123',realName:'Admin',studentId:'admin',department:'운영'},true);
-  setup.close();
+
   const sessions={};
   let child;
   async function endpoint(path,payload,session) {
@@ -22,7 +22,7 @@ test('DB persistence, concurrent updates, revisions, validation and import', asy
   }
 
   async function start() {
-    child=spawn(process.execPath,['server/index.mjs'],{env:{...process.env,API_PORT:port,DB_PATH:join(folder,'db.sqlite')},stdio:['ignore','pipe','pipe']});
+    child=spawn(process.execPath,['server/index.mjs'],{env:{...process.env,API_PORT:port,DATABASE_URL:fixture.url},stdio:['ignore','pipe','pipe']});
     for(let i=0;i<100;i++) { if(child.exitCode!==null) throw new Error('API failed to start'); try { if((await fetch(`http://127.0.0.1:${port}/api/health`)).ok) return; } catch {} await new Promise(r=>setTimeout(r,50)); }
     throw new Error('API startup timeout');
   }
@@ -74,5 +74,5 @@ test('DB persistence, concurrent updates, revisions, validation and import', asy
     await stop(); await start();
     assert.equal((await request()).data.projects.some(p=>p.id===project.id),false);
     assert.equal((await request()).data.projects.some(p=>p.id==='imported-project'),true);
-  } finally { if(child && child.exitCode===null) await stop(); rmSync(folder,{recursive:true,force:true}); }
+  } finally { if(child && child.exitCode===null) await stop(); await fixture.cleanup(); rmSync(folder,{recursive:true,force:true}); }
 });

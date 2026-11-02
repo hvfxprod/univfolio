@@ -10,7 +10,9 @@
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "api": "node server/index.mjs",
-    "test:api": "node --test server/api.test.mjs server/auth.test.mjs server/media.test.mjs server/public-profile.test.mjs server/database-browser.test.mjs"
+    "test:api": "node --test server/api.test.mjs server/auth.test.mjs server/media.test.mjs server/public-profile.test.mjs server/migrate-sqlite.test.mjs",
+    "setup:database": "node scripts/setup-database.mjs",
+    "migrate:sqlite": "node server/migrate-sqlite.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
@@ -19,6 +21,7 @@
     "dotenv": "^17.2.3",
     "lucide-react": "^0.546.0",
     "motion": "^12.23.24",
+    "pg": "^8.23.1",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "vite": "^6.2.3",

@@ -1,18 +1,18 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {DatabaseSync} from 'node:sqlite';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
 import {mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {initAuth,createAccount} from './auth.mjs';
+import {createAccount} from './auth.mjs';
+import {testDatabase} from './test-database.mjs';
 test('approval, sessions, CSRF, privacy and server ownership enforcement',async()=>{
  const dir=mkdtempSync(join(tmpdir(),'univfolio-auth-')),port=30000+Math.floor(Math.random()*10000),origin=`http://127.0.0.1:${port}`;
- const db=new DatabaseSync(join(dir,'db.sqlite'));initAuth(db);
+ const fixture=await testDatabase();const db=fixture.db;
  const password='Long-test-password-123';
  await createAccount(db,{email:'admin@test.com',password,realName:'운영자',studentId:'admin',department:'운영'},true);
- const child=spawn(process.execPath,['server/index.mjs'],{env:{...process.env,DB_PATH:join(dir,'db.sqlite'),API_PORT:String(port),COOKIE_SECURE:'true',PUBLIC_ORIGIN:origin},stdio:'pipe'});
+ const child=spawn(process.execPath,['server/index.mjs'],{env:{...process.env,DATABASE_URL:fixture.url,API_PORT:String(port),COOKIE_SECURE:'true',PUBLIC_ORIGIN:origin},stdio:'pipe'});
  const request=async(path,payload,session,headers={})=>{const r=await fetch(`${origin}/api/${path}`,{method:payload?'POST':'GET',headers:{Origin:origin,'Content-Type':'application/json',...(session?{Cookie:session.cookie,'X-CSRF-Token':session.csrf}:{}),...headers},...(payload?{body:JSON.stringify(payload)}:{})});return {status:r.status,data:await r.json(),cookie:r.headers.get('set-cookie')};};
  const login=async email=>{const r=await request('auth/login',{email,password});assert.equal(r.status,200);assert.match(r.cookie,/HttpOnly/);assert.match(r.cookie,/SameSite=Lax/);assert.match(r.cookie,/Secure/);return {cookie:r.cookie.split(';')[0],csrf:r.data.csrf,id:r.data.user.id};};
  try{
@@ -22,10 +22,7 @@ test('approval, sessions, CSRF, privacy and server ownership enforcement',async(
   assert.equal((await request('admin/database')).status,401);
   const admin=await login('admin@test.com');
   assert.equal((await request('admin/database',undefined,admin)).status,200);
-  const dbAccounts=await request('admin/database?table=accounts',undefined,admin);
-  assert.equal(dbAccounts.status,200);
-  assert.ok(dbAccounts.data.rows.every(row=>!('password' in row)));
-  assert.equal((await request('admin/database?table=sessions',undefined,admin)).status,400);
+  assert.deepEqual((await request('admin/database',undefined,admin)).data,{studioUrl:null});
   const input={email:'student@test.com',password,realName:'학생',studentId:'2026001',department:'영상',role:'admin',status:'재학생',isVerified:true};
   assert.equal((await request('auth/signup',input)).status,200);
   assert.equal((await request('auth/signup',input)).status,409);
@@ -47,7 +44,7 @@ test('approval, sessions, CSRF, privacy and server ownership enforcement',async(
   let own=(await request('state',undefined,member)).data.projects.find(p=>p.id===project.id);
   assert.equal(own.author.id,member.id);assert.equal(own.author.isVerified,false);
   const otherInput={...input,email:'other@test.com',studentId:'2026002'};
-  await request('auth/signup',otherInput);const otherId=db.prepare('SELECT id FROM accounts WHERE email=?').get(otherInput.email).id;
+  await request('auth/signup',otherInput);const otherId=(await db.prepare('SELECT id FROM accounts WHERE email=?').get(otherInput.email)).id;
   await request('admin/review',{id:otherId,status:'approved'},admin);const other=await login(otherInput.email);
   assert.equal((await request('state',undefined,other)).data.projects.some(p=>p.id===project.id),false);
   for(const action of ['delete','publish','like','view','comment']) assert.equal((await request('action',{action,id:project.id,content:'spoof'},other)).status,403);
@@ -58,7 +55,7 @@ test('approval, sessions, CSRF, privacy and server ownership enforcement',async(
   const spoof={...own.author,avatarUrl:avatar,isVerified:true,studentId:'fake',realName:'fake',bio:'Updated'};
   await request('action',{action:'save',kind:'profiles',item:spoof},member);
   const me=(await request('auth/me',undefined,member)).data.user;assert.equal(me.realName,'학생');assert.equal(me.isVerified,false);assert.equal(me.bio,'Updated');assert.equal(me.avatarUrl,avatar);
-  assert.equal(JSON.parse(db.prepare("SELECT data FROM records WHERE kind='profiles' AND id=?").get(member.id).data).avatarUrl,avatar);
+  assert.equal((await db.prepare("SELECT data FROM records WHERE kind='profiles' AND id=?").get(member.id)).data.avatarUrl,avatar);
   assert.equal((await request('action',{action:'save',kind:'profiles',item:{...me,avatarUrl:'javascript:alert(1)'}},member)).status,400);
   await request('action',{action:'publish',id:project.id},member);
   const publicProject=(await request('state',undefined,other)).data.projects.find(p=>p.id===project.id);assert.equal(publicProject.author.studentId,'');assert.equal(publicProject.author.links.email,'');assert.equal(publicProject.author.avatarUrl,avatar);
@@ -69,7 +66,7 @@ test('approval, sessions, CSRF, privacy and server ownership enforcement',async(
   assert.equal((await request('action',{action:'save',kind:'profiles',item:contactProfile},member)).status,200);
   let profileMe=(await request('auth/me',undefined,member)).data.user;
   assert.deepEqual(profileMe.contact,contact);assert.equal(profileMe.links.email,input.email);assert.equal(profileMe.links.website,'https://example.com');
-  assert.deepEqual(JSON.parse(db.prepare("SELECT data FROM records WHERE kind='profiles' AND id=?").get(member.id).data).contact,contact);
+  assert.deepEqual((await db.prepare("SELECT data FROM records WHERE kind='profiles' AND id=?").get(member.id)).data.contact,contact);
   assert.equal((await request('state',undefined,other)).data.projects.find(p=>p.id===project.id).author.contact,undefined);
   assert.equal((await request('action',{action:'save',kind:'profiles',item:{...profileMe,contact:{...contact,email:'not-email'}}},member)).status,400);
   assert.equal((await request('action',{action:'save',kind:'profiles',item:{...profileMe,contact:{...contact,phone:'<script>'}}},member)).status,400);
@@ -84,9 +81,9 @@ test('approval, sessions, CSRF, privacy and server ownership enforcement',async(
   await request('admin/review',{id:student.id,status:'suspended',reason:'test'},admin);
   assert.equal((await request('state',undefined,member)).status,401);
   assert.equal((await request('auth/login',{email:input.email,password})).status,403);
-  assert.equal(db.prepare('SELECT count(*) n FROM auth_audit WHERE target=?').get(student.id).n,2);
-  assert.notEqual(db.prepare('SELECT password FROM accounts WHERE id=?').get(student.id).password,password);
+  assert.equal(Number((await db.prepare('SELECT count(*) n FROM auth_audit WHERE target=?').get(student.id)).n),2);
+  assert.notEqual((await db.prepare('SELECT password FROM accounts WHERE id=?').get(student.id)).password,password);
   await request('auth/logout',{},other);assert.equal((await request('state',undefined,other)).status,401);
-  const third={...input,email:'rejected@test.com'};await request('auth/signup',third);const rejected=db.prepare('SELECT id FROM accounts WHERE email=?').get(third.email).id;await request('admin/review',{id:rejected,status:'rejected'},admin);assert.equal((await request('auth/login',{email:third.email,password})).status,403);
- } finally {const done=once(child,'exit');child.kill();await done;db.close();rmSync(dir,{recursive:true,force:true});}
+  const third={...input,email:'rejected@test.com'};await request('auth/signup',third);const rejected=(await db.prepare('SELECT id FROM accounts WHERE email=?').get(third.email)).id;await request('admin/review',{id:rejected,status:'rejected'},admin);assert.equal((await request('auth/login',{email:third.email,password})).status,403);
+ } finally {const done=once(child,'exit');child.kill();await done;await fixture.cleanup();rmSync(dir,{recursive:true,force:true});}
 });

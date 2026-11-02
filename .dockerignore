@@ -13,3 +13,5 @@ README.md
 data
 server/*.test.mjs
 server/*.bundle.mjs
+
+.secrets/
