@@ -1,3 +1,4 @@
+import {TOTP} from 'otpauth';
 import {createAccount} from './auth.mjs';
 import {testDatabase} from './test-database.mjs';
 import { test } from 'node:test';
@@ -22,7 +23,7 @@ test('DB persistence, concurrent updates, revisions, validation and import', asy
   }
 
   async function start() {
-    child=spawn(process.execPath,['server/index.mjs'],{env:{...process.env,API_PORT:port,DATABASE_URL:fixture.url},stdio:['ignore','pipe','pipe']});
+    child=spawn(process.execPath,['server/index.mjs'],{env:{...process.env,ADMIN_TOTP_KEY:"integration-tests-only-key-32-characters",API_PORT:port,DATABASE_URL:fixture.url},stdio:['ignore','pipe','pipe']});
     for(let i=0;i<100;i++) { if(child.exitCode!==null) throw new Error('API failed to start'); try { if((await fetch(`http://127.0.0.1:${port}/api/health`)).ok) return; } catch {} await new Promise(r=>setTimeout(r,50)); }
     throw new Error('API startup timeout');
   }
@@ -35,6 +36,9 @@ test('DB persistence, concurrent updates, revisions, validation and import', asy
     await start();
     let login=await endpoint('auth/login',{email:'admin@example.com',password:'Test-password-123'});
     sessions['test-user']={cookie:login.cookie,csrf:login.data.csrf};
+    const startOtp=await endpoint('admin/otp/enroll',{password:'Test-password-123'},sessions['test-user']);
+    assert.equal(startOtp.status,200);
+    assert.equal((await endpoint('admin/otp/verify',{code:new TOTP({secret:startOtp.data.secret}).generate()},sessions['test-user'])).status,200);
     await endpoint('auth/signup',{email:'other@example.com',password:'Test-password-456',realName:'Other',studentId:'20260001',department:'디지털아트'});
     const other=(await endpoint('admin/users',undefined,sessions['test-user'])).data.users.find(u=>u.email==='other@example.com');
     await endpoint('admin/review',{id:other.id,status:'approved'},sessions['test-user']);

@@ -30,7 +30,7 @@ export function authService(db) {
   const session=async req=>{
     const token=(req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith('univfolio_session='))?.slice(18);
     if(!token) return null;
-    return (await db.prepare("SELECT a.id,a.email,a.role,a.status,s.csrf,s.token FROM sessions s JOIN accounts a ON a.id=s.account WHERE s.token=? AND s.expires>? AND a.status='approved'").get(digest(token),Date.now()))||null;
+    return (await db.prepare("SELECT a.id,a.email,a.role,a.status,s.csrf,s.token,s.otp_until FROM sessions s JOIN accounts a ON a.id=s.account WHERE s.token=? AND s.expires>? AND a.status='approved'").get(digest(token),Date.now()))||null;
   };
   function origin(req) {
     if(req.headers['sec-fetch-site']==='cross-site') fail('허용되지 않은 요청 출처입니다.',403);
@@ -84,5 +84,5 @@ export function authService(db) {
     }
     fail('Not found',404);
   }
-  return {session,origin,guard,route,profile,me:async a=>({user:(await profile(a.id)),role:a.role,csrf:a.csrf}),users:async()=>Promise.all((await db.prepare('SELECT id,email,role,status,created,reviewed,reason FROM accounts ORDER BY created DESC').all()).map(async a=>({...a,profile:await profile(a.id)})))};
+  return {session,origin,guard,route,profile,limit,confirmPassword:async(id,pw)=>check(pw,(await db.prepare("SELECT password FROM accounts WHERE id=?").get(id)).password),me:async a=>({user:(await profile(a.id)),role:a.role,csrf:a.csrf}),users:async()=>Promise.all((await db.prepare('SELECT id,email,role,status,created,reviewed,reason FROM accounts ORDER BY created DESC').all()).map(async a=>({...a,profile:await profile(a.id)})))};
 }

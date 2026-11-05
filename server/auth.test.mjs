@@ -5,6 +5,7 @@ import {once} from 'node:events';
 import {mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {TOTP} from 'otpauth';
 import {createAccount} from './auth.mjs';
 import {testDatabase} from './test-database.mjs';
 test('approval, sessions, CSRF, privacy and server ownership enforcement',async()=>{
@@ -12,7 +13,7 @@ test('approval, sessions, CSRF, privacy and server ownership enforcement',async(
  const fixture=await testDatabase();const db=fixture.db;
  const password='Long-test-password-123';
  await createAccount(db,{email:'admin@test.com',password,realName:'운영자',studentId:'admin',department:'운영'},true);
- const child=spawn(process.execPath,['server/index.mjs'],{env:{...process.env,DATABASE_URL:fixture.url,API_PORT:String(port),COOKIE_SECURE:'true',PUBLIC_ORIGIN:origin},stdio:'pipe'});
+ const child=spawn(process.execPath,['server/index.mjs'],{env:{...process.env,ADMIN_TOTP_KEY:"integration-tests-only-key-32-characters",DATABASE_URL:fixture.url,API_PORT:String(port),COOKIE_SECURE:'true',PUBLIC_ORIGIN:origin},stdio:'pipe'});
  const request=async(path,payload,session,headers={})=>{const r=await fetch(`${origin}/api/${path}`,{method:payload?'POST':'GET',headers:{Origin:origin,'Content-Type':'application/json',...(session?{Cookie:session.cookie,'X-CSRF-Token':session.csrf}:{}),...headers},...(payload?{body:JSON.stringify(payload)}:{})});return {status:r.status,data:await r.json(),cookie:r.headers.get('set-cookie')};};
  const login=async email=>{const r=await request('auth/login',{email,password});assert.equal(r.status,200);assert.match(r.cookie,/HttpOnly/);assert.match(r.cookie,/SameSite=Lax/);assert.match(r.cookie,/Secure/);return {cookie:r.cookie.split(';')[0],csrf:r.data.csrf,id:r.data.user.id};};
  try{
@@ -21,6 +22,21 @@ test('approval, sessions, CSRF, privacy and server ownership enforcement',async(
   assert.equal((await request('action',{action:'delete',id:'x'})).status,401);
   assert.equal((await request('admin/database')).status,401);
   const admin=await login('admin@test.com');
+  assert.equal((await request('admin/users',undefined,admin)).status,403);
+  assert.equal((await request('admin/review',{id:'x',status:'approved'},admin)).status,403);
+  assert.equal((await request('admin/database',undefined,admin)).status,403);
+  assert.equal((await request('admin/otp/enroll',{password:'wrong'},admin)).status,403);
+  const registration=await request('admin/otp/enroll',{password},admin);
+  assert.equal(registration.status,200);
+  const otp=new TOTP({secret:registration.data.secret});
+  const code=otp.generate();
+  assert.equal((await request('admin/otp/verify',{code:'bad'},admin)).status,400);
+  assert.equal((await request('admin/otp/verify',{code},admin,{'X-CSRF-Token':'bad'})).status,403);
+  assert.equal((await request('admin/otp/verify',{code},admin)).status,200);
+  const otherSession=await login('admin@test.com');
+  assert.equal((await request('admin/users',undefined,otherSession)).status,403);
+  assert.equal((await request('admin/otp/verify',{code},otherSession)).status,403);
+  assert.equal((await request('admin/otp/enroll',{password},otherSession)).status,409);
   assert.equal((await request('admin/database',undefined,admin)).status,200);
   assert.deepEqual((await request('admin/database',undefined,admin)).data,{studioUrl:null});
   const input={email:'student@test.com',password,realName:'학생',studentId:'2026001',department:'영상',role:'admin',status:'재학생',isVerified:true};

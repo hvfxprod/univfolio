@@ -1,3 +1,4 @@
+import {adminOtp} from './admin-otp.mjs';
 import { authService, identityProvider } from './auth.mjs';
 import { sharedProfile, sharedProjects } from './public-profile.mjs';
 import { openDatabase } from './database.mjs';
@@ -60,7 +61,16 @@ const server = createServer(async(req,res) => {
       if(!user) fail('프로필을 찾을 수 없습니다.',404);
       return send(200,{user:sharedProfile(user),projects:sharedProjects(projects,user)});
     }
-    const account=(await auth.session(req));
+    let account=await auth.session(req);
+    if(url.pathname.startsWith('/api/admin/otp/')) return send(200,await adminOtp(db,auth,req,account,url.pathname.slice('/api/admin/otp/'.length),req.method==='POST'?await body(req):null));
+    const otpVerified=account?.role==='admin' && Number(account.otp_until)>Date.now();
+    if(url.pathname.startsWith('/api/admin/')){
+      if(!account) fail('로그인이 필요합니다.',401);
+      if(account.role!=='admin') fail('관리자 권한이 필요합니다.',403);
+      if(!otpVerified) fail('관리자 OTP 인증이 필요합니다.',403);
+    }
+    // Keep the admin navigation visible, but require step-up for role overrides on ordinary APIs too.
+    if(account?.role==='admin' && !otpVerified && !url.pathname.startsWith('/api/auth/')) account={...account,role:'member'};
     if(req.method==='GET' && url.pathname==='/api/auth/me') { if(!account) fail('로그인이 필요합니다.',401); return send(200,(await auth.me(account))); }
     if(req.method==='POST') auth.origin(req);
     if(req.method==='POST' && (url.pathname.startsWith('/api/auth/')||url.pathname==='/api/admin/review')) return send(200,await auth.route(req,res,url.pathname,await body(req),account));
