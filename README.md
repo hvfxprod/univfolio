@@ -112,7 +112,7 @@ PUBLIC_ORIGIN=https://sandbox.pixelsurgery.cloud
 COOKIE_SECURE=true
 ```
 
-PUBLIC_ORIGIN은 실제 접속 도메인(포트 포함)이어야 합니다. 설정하면 그 출처에서만 쓰기 요청을 허용합니다.
+PUBLIC_ORIGIN은 실제 접속 도메인(포트 포함)이어야 합니다. 설정하면 그 출처에서만 쓰기 요청을 허용합니다. 여러 주소가 필요한 비상 상황에는 쉼표로 구분해 추가할 수 있습니다. 예: `https://sandbox.pixelsurgery.cloud,http://192.168.0.5:18080`. HTTPS 요청에는 Secure 쿠키를 유지하고, 명시한 HTTP 내부망 주소에는 그 세션에 한해 일반 HttpOnly 쿠키를 발급합니다.
 로컬 HTTP 테스트에서는 PUBLIC_ORIGIN을 비우고 COOKIE_SECURE=false를 사용합니다.
 비밀번호는 개별 salt를 사용한 scrypt(N=32768,r=8,p=3) 해시로 저장합니다.
 세션은 7일 만료, HttpOnly/SameSite 쿠키, 서버에 토큰 해시만 저장하며 변경 요청은 Origin과 CSRF 토큰을 검사합니다.

@@ -13,12 +13,14 @@ test('approval, sessions, CSRF, privacy and server ownership enforcement',async(
  const fixture=await testDatabase();const db=fixture.db;
  const password='Long-test-password-123';
  await createAccount(db,{email:'admin@test.com',password,realName:'운영자',studentId:'admin',department:'운영'},true);
- const child=spawn(process.execPath,['server/index.mjs'],{env:{...process.env,ADMIN_TOTP_KEY:"integration-tests-only-key-32-characters",DATABASE_URL:fixture.url,API_PORT:String(port),COOKIE_SECURE:'true',PUBLIC_ORIGIN:origin},stdio:'pipe'});
+ const child=spawn(process.execPath,['server/index.mjs'],{env:{...process.env,ADMIN_TOTP_KEY:"integration-tests-only-key-32-characters",DATABASE_URL:fixture.url,API_PORT:String(port),COOKIE_SECURE:'true',PUBLIC_ORIGIN:`${origin},https://control.example.test`},stdio:'pipe'});
  const request=async(path,payload,session,headers={})=>{const r=await fetch(`${origin}/api/${path}`,{method:payload?'POST':'GET',headers:{Origin:origin,'Content-Type':'application/json',...(session?{Cookie:session.cookie,'X-CSRF-Token':session.csrf}:{}),...headers},...(payload?{body:JSON.stringify(payload)}:{})});return {status:r.status,data:await r.json(),cookie:r.headers.get('set-cookie')};};
- const login=async email=>{const r=await request('auth/login',{email,password});assert.equal(r.status,200);assert.match(r.cookie,/HttpOnly/);assert.match(r.cookie,/SameSite=Lax/);assert.match(r.cookie,/Secure/);return {cookie:r.cookie.split(';')[0],csrf:r.data.csrf,id:r.data.user.id};};
+ const login=async email=>{const r=await request('auth/login',{email,password});assert.equal(r.status,200);assert.match(r.cookie,/HttpOnly/);assert.match(r.cookie,/SameSite=Lax/);assert.doesNotMatch(r.cookie,/Secure/);return {cookie:r.cookie.split(';')[0],csrf:r.data.csrf,id:r.data.user.id};};
  try{
   for(let i=0;i<100;i++){try{if((await fetch(`${origin}/api/health`)).ok)break;}catch{}await new Promise(r=>setTimeout(r,50));}
   assert.equal((await request('state',undefined,null,{'X-Demo-User':'admin'})).status,401);
+  const httpsLogin=await fetch(`${origin}/api/auth/login`,{method:'POST',headers:{Origin:'https://control.example.test','Content-Type':'application/json'},body:JSON.stringify({email:'admin@test.com',password})});
+  assert.equal(httpsLogin.status,200);assert.match(httpsLogin.headers.get('set-cookie'),/Secure/);
   assert.equal((await request('action',{action:'delete',id:'x'})).status,401);
   assert.equal((await request('admin/database')).status,401);
   const admin=await login('admin@test.com');

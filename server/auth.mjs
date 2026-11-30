@@ -26,7 +26,11 @@ export async function createAccount(db,input,admin=false) {
 }
 export function authService(db) {
   const profile = async id => (await db.prepare("SELECT data FROM records WHERE kind='profiles' AND id=?").get(id)).data;
-  const cookie=(res,token,maxAge)=>res.setHeader('Set-Cookie',`univfolio_session=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${process.env.COOKIE_SECURE==='true'?'; Secure':''}`);
+  // Keep HTTPS sessions Secure while allowing an explicitly trusted LAN HTTP origin.
+  const cookie=(req,res,token,maxAge)=>{
+    const secure=process.env.COOKIE_SECURE==='true' && req.headers.origin?.startsWith('https://');
+    res.setHeader('Set-Cookie',`univfolio_session=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure?'; Secure':''}`);
+  };
   const session=async req=>{
     const token=(req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith('univfolio_session='))?.slice(18);
     if(!token) return null;
@@ -37,7 +41,8 @@ export function authService(db) {
     const value=req.headers.origin;
     if(!value) fail('요청 출처가 필요합니다.',403);
     let parsed; try { parsed=new URL(value); } catch { fail('잘못된 요청 출처입니다.',403); }
-    const valid=process.env.PUBLIC_ORIGIN ? value===new URL(process.env.PUBLIC_ORIGIN).origin : ['http:','https:'].includes(parsed.protocol) && parsed.host===req.headers.host;
+    const allowed=(process.env.PUBLIC_ORIGIN||'').split(',').map(v=>v.trim()).filter(Boolean).map(v=>new URL(v).origin);
+    const valid=allowed.length ? allowed.includes(value) : ['http:','https:'].includes(parsed.protocol) && parsed.host===req.headers.host;
     if(!valid) fail('허용되지 않은 요청 출처입니다.',403);
   }
   function guard(req,account) { origin(req); if(!account || req.headers['x-csrf-token']!==account.csrf) fail('세션을 새로고침한 뒤 다시 시도해 주세요.',403); }
@@ -60,12 +65,12 @@ export function authService(db) {
       const token=randomBytes(32).toString('hex'),csrf=randomBytes(32).toString('hex');
       (await db.prepare('DELETE FROM sessions WHERE expires<?').run(Date.now()));
       (await db.prepare('INSERT INTO sessions VALUES (?,?,?,?)').run(digest(token),user.id,csrf,Date.now()+7*86400000));
-      cookie(res,token,7*86400); return {user:(await profile(user.id)),role:user.role,csrf};
+      cookie(req,res,token,7*86400); return {user:(await profile(user.id)),role:user.role,csrf};
       });
     }
     if(!account) fail('로그인이 필요합니다.',401);
     guard(req,account);
-    if(path==='/api/auth/logout') { (await db.prepare('DELETE FROM sessions WHERE token=?').run(account.token)); cookie(res,'',0); return {ok:true}; }
+    if(path==='/api/auth/logout') { (await db.prepare('DELETE FROM sessions WHERE token=?').run(account.token)); cookie(req,res,'',0); return {ok:true}; }
     if(path==='/api/admin/review') {
       if(account.role!=='admin') fail('관리자 권한이 필요합니다.',403);
       const data=z.object({id:z.string(),status:z.enum(['approved','rejected','suspended']),reason:z.string().trim().max(1000).default('')}).parse(input);
