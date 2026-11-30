@@ -24,6 +24,16 @@ export async function createAccount(db,input,admin=false) {
   });
   return id;
 }
+export async function resetAdminPassword(db,email,password) {
+  const normalized=z.string().trim().email().max(254).transform(v=>v.toLowerCase()).parse(email);
+  const next=z.string().min(12).max(128).parse(password);
+  await db.transaction(async()=>{
+    const account=await db.prepare('SELECT id,role FROM accounts WHERE email=?').get(normalized);
+    if(!account || account.role!=='admin') fail('해당 관리자 계정이 없습니다.',404);
+    await db.prepare('UPDATE accounts SET password=? WHERE id=?').run(await hash(next),account.id);
+    await db.prepare('DELETE FROM sessions WHERE account=?').run(account.id);
+  });
+}
 export function authService(db) {
   const profile = async id => (await db.prepare("SELECT data FROM records WHERE kind='profiles' AND id=?").get(id)).data;
   // Keep HTTPS sessions Secure while allowing an explicitly trusted LAN HTTP origin.

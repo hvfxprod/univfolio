@@ -148,3 +148,5 @@ accounts/sessions/auth_audit 테이블도 PostgreSQL 볼륨에 보존됩니다. 
 OTP 비밀키는 서버에서 AES-256-GCM으로 암호화합니다. Compose는 기존 설치의 PG_META_CRYPTO_KEY에서 용도가 분리된 키를 파생합니다. 전용 ADMIN_TOTP_KEY를 쓰려면 최초 등록 전에 충분히 긴 무작위 값으로 설정하고 백업하세요. 사용 중 키를 바꾸면 재등록이 필요합니다. 서버 시간을 자동 동기화하세요.
 
 휴대폰 분실 시 서버 콘솔에서 `docker compose exec api node server/reset-admin-otp.mjs`를 실행합니다. 선택한 관리자의 OTP와 로그인 세션을 폐기하며 다음 로그인에서 새로 등록합니다.
+
+관리자 비밀번호는 복호화하거나 조회할 수 없습니다. 잊은 경우 서버 콘솔에서 `docker compose exec -it api node server/reset-admin-password.mjs`를 실행해 새 비밀번호를 설정합니다. 기존 로그인 세션은 종료됩니다.

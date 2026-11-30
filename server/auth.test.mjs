@@ -6,7 +6,7 @@ import {mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {TOTP} from 'otpauth';
-import {createAccount} from './auth.mjs';
+import {createAccount,resetAdminPassword} from './auth.mjs';
 import {testDatabase} from './test-database.mjs';
 test('approval, sessions, CSRF, privacy and server ownership enforcement',async()=>{
  const dir=mkdtempSync(join(tmpdir(),'univfolio-auth-')),port=30000+Math.floor(Math.random()*10000),origin=`http://127.0.0.1:${port}`;
@@ -21,6 +21,7 @@ test('approval, sessions, CSRF, privacy and server ownership enforcement',async(
   assert.equal((await request('state',undefined,null,{'X-Demo-User':'admin'})).status,401);
   const httpsLogin=await fetch(`${origin}/api/auth/login`,{method:'POST',headers:{Origin:'https://control.example.test','Content-Type':'application/json'},body:JSON.stringify({email:'admin@test.com',password})});
   assert.equal(httpsLogin.status,200);assert.match(httpsLogin.headers.get('set-cookie'),/Secure/);
+  await assert.rejects(()=>resetAdminPassword(db,'missing@example.test','Another-password-123'),{status:404});
   assert.equal((await request('action',{action:'delete',id:'x'})).status,401);
   assert.equal((await request('admin/database')).status,401);
   const admin=await login('admin@test.com');
