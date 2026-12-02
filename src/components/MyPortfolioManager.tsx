@@ -1,6 +1,7 @@
 import { Avatar } from './Avatar';
 import React from 'react';
 import { PortfolioProject, UserProfile, ScoutOffer } from '../types';
+import { displayName } from '../utils/displayName';
 import { 
   Plus, 
   Edit3, 
@@ -50,7 +51,7 @@ export const MyPortfolioManager: React.FC<MyPortfolioManagerProps> = ({
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-xl font-semibold text-[#1D1D1F] tracking-tight">
-                {currentUser.realName}
+                {displayName(currentUser)}
               </h2>
               <ShieldCheck className="w-5 h-5 text-[#E6002D]" />
               <span className="bg-[#E6002D] text-white text-[10px] font-semibold px-2 py-0.5 rounded-full">

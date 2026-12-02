@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { PortfolioProject } from '../types';
+import { displayName } from '../utils/displayName';
 
 export function recentPopularProjects(projects: PortfolioProject[], now = new Date()) {
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
@@ -48,7 +49,7 @@ export function TrendingBanner({ projects, onSelectProject }: {
         <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/50 to-black/10" />
         <div className="relative px-6 sm:px-10 py-8 max-w-3xl">
           <h2 className="text-2xl sm:text-3xl font-semibold leading-snug line-clamp-2 break-words">{project.title}</h2>
-          <p className="mt-3 text-sm text-white/80">{project.author.realName}</p>
+          <p className="mt-3 text-sm text-white/80">{displayName(project.author)}</p>
         </div>
       </button>
       </motion.div>

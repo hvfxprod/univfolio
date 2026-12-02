@@ -1,6 +1,7 @@
 import { Avatar } from './Avatar';
 import React, { useState } from 'react';
 import { JobPosting, ScoutOffer, UserProfile, PortfolioProject } from '../types';
+import { displayName } from '../utils/displayName';
 import { 
   Briefcase, 
   MapPin, 
@@ -454,7 +455,7 @@ export const CareerSection: React.FC<CareerSectionProps> = ({
                         <Avatar user={offer.sender} />
                       </div>
                       <span className="font-semibold text-[#1D1D1F]">
-                        {offer.sender.realName} 동문
+                        {displayName(offer.sender)} 동문
                       </span>
                       <ShieldCheck className="w-3.5 h-3.5 text-[#E6002D]" />
                       <span className="text-neutral-500 font-normal">
@@ -610,7 +611,7 @@ export const CareerSection: React.FC<CareerSectionProps> = ({
                     동문 추천 채용공고 등록
                   </h3>
                   <p className="text-xs text-[#E6002D] font-medium">
-                    등록자: {currentUser.realName} 동문 ({currentUser.department})
+                    등록자: {displayName(currentUser)} 동문 ({currentUser.department})
                   </p>
                 </div>
               </div>

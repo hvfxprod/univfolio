@@ -3,6 +3,7 @@ import { Camera, Check, ExternalLink, Github, Globe, Linkedin, Mail, Phone, Plus
 import { PortfolioProject, UserProfile } from '../types';
 import { Avatar } from './Avatar';
 import { readProfileImage } from '../utils/editor';
+import { displayName } from '../utils/displayName';
 import './ProfileCard.css';
 
 export type ProfileTab = 'about' | 'posts' | 'contact';
@@ -67,7 +68,7 @@ export function PortalAuthModal({isOpen,tab,onTabChange,onClose,currentUser,proj
       <header className="profile-card-header">
         <div className="profile-cover">{avatarUrl&&<img src={avatarUrl} alt=""/>}</div>
         <div className="profile-card-avatar"><Avatar user={draftUser}/></div>
-        <div className="profile-identity"><h2>{currentUser.realName}</h2><p>{currentUser.department} · {currentUser.status}</p></div>
+        <div className="profile-identity"><h2>{displayName(currentUser)}</h2><p>{currentUser.department} · {currentUser.status}</p></div>
       </header>
       <div className="profile-card-body">
         {error&&<p className="profile-error" role="alert">{error}</p>}

@@ -3,6 +3,7 @@ import { Avatar } from './Avatar';
 import React from 'react';
 import { UserProfile } from '../types';
 import { Tab } from '../utils/navigation';
+import { displayName } from '../utils/displayName';
 import {
   ShieldCheck,
   LogOut,
@@ -116,7 +117,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <div className="hidden lg:flex flex-col text-left">
                 <div className="flex items-center gap-1 leading-none">
                   <span className="text-xs font-semibold text-[#1D1D1F]">
-                    {currentUser.realName}
+                    {displayName(currentUser)}
                   </span>
                   <ShieldCheck className="w-3.5 h-3.5 text-[#E6002D]" />
                 </div>

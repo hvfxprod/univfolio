@@ -3,6 +3,7 @@ import { Avatar } from './Avatar';
 import { PortfolioProject, UserProfile } from '../types';
 import { httpUrl } from '../utils/media.mjs';
 import { ArrowLeft, Eye, Heart, ExternalLink } from 'lucide-react';
+import { displayName } from '../utils/displayName';
 
 export function ProfilePage({ user, projects, isOwner, onBack, onEdit, onUpload, onSelectProject, onEditProject, onDeleteProject, onTogglePublish }: {
   user: UserProfile; projects: PortfolioProject[]; isOwner: boolean;
@@ -36,7 +37,7 @@ export function ProfilePage({ user, projects, isOwner, onBack, onEdit, onUpload,
     <div className="max-w-[1600px] mx-auto px-5 sm:px-10 grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)] gap-8 lg:gap-12 pb-16">
       <aside className="relative min-w-0 -mt-14 space-y-5 break-words [overflow-wrap:anywhere]">
         <div className="h-28 w-28 border-4 border-white rounded-full bg-neutral-100 text-neutral-600 flex items-center justify-center text-2xl font-bold shadow-sm"><Avatar user={user}/></div>
-        <div><h1 className="text-2xl font-bold">{user.realName}</h1><p className="mt-3 text-sm text-neutral-600">{user.roleOrCompany}</p><p className="mt-1 text-xs text-neutral-500">{user.university} · {user.department}</p><p className="mt-1 text-xs text-neutral-500">{user.status}</p></div>
+        <div><h1 className="text-2xl font-bold">{displayName(user)}</h1><p className="mt-3 text-sm text-neutral-600">{user.roleOrCompany}</p><p className="mt-1 text-xs text-neutral-500">{user.university} · {user.department}</p><p className="mt-1 text-xs text-neutral-500">{user.status}</p></div>
         {isOwner && <div className="flex flex-col gap-2"><button className={primary} onClick={() => onEdit('about')}>프로필 편집</button><button className="rounded-full border border-neutral-200 py-2.5 text-sm" onClick={onUpload}>작업 업로드</button></div>}
         <button onClick={share} className="w-full rounded-full border border-neutral-200 py-2.5 text-sm">프로필 공유</button>
         {shareMessage && <div className="space-y-2"><p role="status" className="text-xs text-neutral-500">{shareMessage}</p><input aria-label="프로필 공유 링크" readOnly value={shareUrl} onFocus={e=>e.target.select()} className="w-full border rounded-lg p-2 text-xs" /></div>}

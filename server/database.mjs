@@ -13,34 +13,58 @@ CREATE TABLE IF NOT EXISTS admin_totp (account TEXT PRIMARY KEY REFERENCES accou
 CREATE TABLE IF NOT EXISTS auth_limits (key TEXT PRIMARY KEY,count INTEGER NOT NULL,expires BIGINT NOT NULL);
 CREATE TABLE IF NOT EXISTS auth_audit (id TEXT PRIMARY KEY,actor TEXT NOT NULL,target TEXT NOT NULL,action TEXT NOT NULL,reason TEXT NOT NULL,created TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS external_identities (provider TEXT NOT NULL,subject TEXT NOT NULL,account TEXT NOT NULL,verified_at TEXT NOT NULL,PRIMARY KEY(provider,subject),UNIQUE(provider,account));
--- Operators rename members from the Studio Table Editor by editing accounts.real_name; triggers keep it in step
--- with the profile JSON (source of truth for every screen) and the name copied onto that member's job posts.
+-- Operators edit members from the Studio Table Editor through accounts.real_name and accounts.matriculation_year.
+-- Triggers keep both in step with the profile JSON (source of truth for every screen) and the copy on that member's job posts.
 ALTER TABLE accounts ADD COLUMN IF NOT EXISTS real_name TEXT;
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS matriculation_year TEXT;
+-- "15", "2015" and "15학번" all become "15학번"; anything else is kept as typed.
+CREATE OR REPLACE FUNCTION univfolio_year_label(value TEXT) RETURNS TEXT LANGUAGE sql IMMUTABLE AS $fn$
+  SELECT CASE
+    WHEN btrim(coalesce(value, '')) ~ '^[0-9]{2}$' THEN btrim(value) || '학번'
+    WHEN btrim(coalesce(value, '')) ~ '^(19|20)[0-9]{2}$' THEN right(btrim(value), 2) || '학번'
+    ELSE btrim(coalesce(value, '')) END
+$fn$;
 CREATE OR REPLACE FUNCTION univfolio_account_name_to_profile() RETURNS trigger LANGUAGE plpgsql AS $fn$
 BEGIN
   NEW.real_name := btrim(coalesce(NEW.real_name, ''));
   IF NEW.real_name = '' THEN RAISE EXCEPTION '이름은 비워 둘 수 없습니다.'; END IF;
   IF char_length(NEW.real_name) > 80 THEN RAISE EXCEPTION '이름은 80자 이하여야 합니다.'; END IF;
-  UPDATE records SET data = jsonb_set(data, '{realName}', to_jsonb(NEW.real_name))
-    WHERE kind = 'profiles' AND id = NEW.id AND data->>'realName' IS DISTINCT FROM NEW.real_name;
-  UPDATE records SET data = jsonb_set(data, '{postedByAlumni,name}', to_jsonb(NEW.real_name))
-    WHERE kind = 'jobs' AND data->>'ownerId' = NEW.id AND data#>>'{postedByAlumni,name}' IS DISTINCT FROM NEW.real_name;
+  NEW.matriculation_year := univfolio_year_label(NEW.matriculation_year);
+  IF char_length(NEW.matriculation_year) > 20 THEN RAISE EXCEPTION '학번 표기는 20자 이하여야 합니다.'; END IF;
+  UPDATE records SET data = data || jsonb_build_object('realName', NEW.real_name, 'matriculationYear', NEW.matriculation_year)
+    WHERE kind = 'profiles' AND id = NEW.id
+      AND (data->>'realName' IS DISTINCT FROM NEW.real_name OR data->>'matriculationYear' IS DISTINCT FROM NEW.matriculation_year);
+  UPDATE records SET data = jsonb_set(data, '{postedByAlumni}', coalesce(data->'postedByAlumni', '{}'::jsonb)
+      || jsonb_build_object('name', NEW.real_name, 'matriculationYear', NEW.matriculation_year))
+    WHERE kind = 'jobs' AND data->>'ownerId' = NEW.id
+      AND (data#>>'{postedByAlumni,name}' IS DISTINCT FROM NEW.real_name OR data#>>'{postedByAlumni,matriculationYear}' IS DISTINCT FROM NEW.matriculation_year);
   RETURN NEW;
 END $fn$;
-CREATE OR REPLACE TRIGGER accounts_real_name_sync BEFORE UPDATE OF real_name ON accounts
-  FOR EACH ROW WHEN (OLD.real_name IS DISTINCT FROM NEW.real_name) EXECUTE FUNCTION univfolio_account_name_to_profile();
+CREATE OR REPLACE TRIGGER accounts_real_name_sync BEFORE UPDATE OF real_name, matriculation_year ON accounts
+  FOR EACH ROW WHEN (OLD.real_name IS DISTINCT FROM NEW.real_name OR OLD.matriculation_year IS DISTINCT FROM NEW.matriculation_year)
+  EXECUTE FUNCTION univfolio_account_name_to_profile();
 CREATE OR REPLACE FUNCTION univfolio_profile_name_to_account() RETURNS trigger LANGUAGE plpgsql AS $fn$
 BEGIN
   -- Skip when the accounts trigger itself rewrote the profile; updating that account row again would conflict.
   IF pg_trigger_depth() = 1 AND btrim(coalesce(NEW.data->>'realName', '')) <> '' THEN
-    UPDATE accounts SET real_name = btrim(NEW.data->>'realName') WHERE id = NEW.id AND real_name IS DISTINCT FROM btrim(NEW.data->>'realName');
+    UPDATE accounts SET real_name = btrim(NEW.data->>'realName'), matriculation_year = univfolio_year_label(NEW.data->>'matriculationYear')
+      WHERE id = NEW.id AND (real_name IS DISTINCT FROM btrim(NEW.data->>'realName')
+        OR matriculation_year IS DISTINCT FROM univfolio_year_label(NEW.data->>'matriculationYear'));
   END IF;
   RETURN NULL;
 END $fn$;
 CREATE OR REPLACE TRIGGER records_profile_name_sync AFTER INSERT OR UPDATE OF data ON records
   FOR EACH ROW WHEN (NEW.kind = 'profiles') EXECUTE FUNCTION univfolio_profile_name_to_account();
-UPDATE accounts a SET real_name = btrim(r.data->>'realName') FROM records r
-  WHERE r.kind = 'profiles' AND r.id = a.id AND btrim(coalesce(r.data->>'realName', '')) <> '' AND a.real_name IS DISTINCT FROM btrim(r.data->>'realName');
+-- Backfill on startup. A year is derived from a 20YY-prefixed student ID only once, for accounts that never had one,
+-- so an operator who clears the year in Studio is not overridden on the next restart.
+UPDATE accounts a SET real_name = btrim(r.data->>'realName'),
+    matriculation_year = coalesce(a.matriculation_year, CASE
+      WHEN univfolio_year_label(r.data->>'matriculationYear') <> '' THEN univfolio_year_label(r.data->>'matriculationYear')
+      WHEN r.data->>'studentId' ~ '^20[0-9]{2}[0-9]{4,}$' THEN substr(r.data->>'studentId', 3, 2) || '학번'
+      ELSE '' END)
+  FROM records r
+  WHERE r.kind = 'profiles' AND r.id = a.id AND btrim(coalesce(r.data->>'realName', '')) <> ''
+    AND (a.real_name IS DISTINCT FROM btrim(r.data->>'realName') OR a.matriculation_year IS NULL);
 `;
 
 export async function openDatabase(connectionString = process.env.DATABASE_URL) {

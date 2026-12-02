@@ -7,6 +7,7 @@ import { X, ImagePlus, Type, Quote, Minus, ArrowUp, ArrowDown, Copy, Trash2, Eye
 import { PortfolioBlock, PortfolioProject, UserProfile } from '../types';
 import { PortfolioBlocks } from './PortfolioBlocks';
 import { readEditorImage, safeImageUrl } from '../utils/editor';
+import { displayName } from '../utils/displayName';
 
 interface Props {
   isOpen: boolean; onClose: () => void; currentUser: UserProfile;
@@ -123,7 +124,7 @@ export function PortfolioEditorModal({ isOpen, onClose, currentUser, onSave, ini
     }
   }}>
     <header className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 bg-white px-4 sm:px-8 py-4">
-      <div className="flex items-center gap-3"><span className="bg-[#E6002D] text-white rounded-xl px-3 py-2 font-bold">U.</span><div><h2 id="editor-title" className="font-semibold">{initialProject ? '프로젝트 편집' : '새 프로젝트'}</h2><p className="text-xs text-neutral-400">{currentUser.realName} · {dirty ? '저장하지 않은 변경사항' : '작품의 이야기를 들려주세요'}</p></div></div>
+      <div className="flex items-center gap-3"><span className="bg-[#E6002D] text-white rounded-xl px-3 py-2 font-bold">U.</span><div><h2 id="editor-title" className="font-semibold">{initialProject ? '프로젝트 편집' : '새 프로젝트'}</h2><p className="text-xs text-neutral-400">{displayName(currentUser)} · {dirty ? '저장하지 않은 변경사항' : '작품의 이야기를 들려주세요'}</p></div></div>
       <div className="flex items-center gap-1 sm:gap-2">
         <button className={button} onClick={() => setPreview(!preview)}>{preview ? <Pencil size={16}/> : <Eye size={16}/>}<span>{preview ? '편집' : '미리보기'}</span></button>
         <button className={button} disabled={busy} onClick={() => save(false)}>비공개 저장</button>

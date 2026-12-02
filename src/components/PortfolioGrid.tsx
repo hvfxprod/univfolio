@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { PortfolioProject } from '../types';
 import { PortfolioCard } from './PortfolioCard';
 import { Search, RotateCcw, Plus } from 'lucide-react';
+import { displayName } from '../utils/displayName';
 
 interface PortfolioGridProps {
   onOpenUpload: () => void;
@@ -58,7 +59,7 @@ export const PortfolioGrid: React.FC<PortfolioGridProps> = ({
         const query = searchQuery.toLowerCase();
         const matchesTitle = project.title.toLowerCase().includes(query);
         const matchesSubtitle = project.subtitle.toLowerCase().includes(query);
-        const matchesAuthor = project.author.realName.toLowerCase().includes(query);
+        const matchesAuthor = displayName(project.author).toLowerCase().includes(query);
         const matchesDept = project.author.department.toLowerCase().includes(query);
         const matchesTools = project.toolsUsed.some((t) => t.toLowerCase().includes(query));
         const matchesTags = project.tags.some((t) => t.toLowerCase().includes(query));

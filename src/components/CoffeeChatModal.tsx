@@ -3,6 +3,7 @@ import { Coffee, X, Check, Clock } from 'lucide-react';
 import { PortfolioProject } from '../types';
 import { Avatar } from './Avatar';
 import { addCoffeeChat, formatSlot, upcomingSlots } from '../utils/coffeeChat';
+import { displayName } from '../utils/displayName';
 
 const TOPICS = ['포트폴리오 리뷰', '실무·커리어 이야기', '작업 과정 질문', '채용·인턴 문의', '협업 제안'];
 
@@ -20,7 +21,7 @@ export function CoffeeChatModal({ project, onClose, onSent }: { project: Portfol
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!slot || !message.trim()) return;
-    addCoffeeChat({ partner: { name: author.realName, role: author.roleOrCompany || `${author.department} · ${author.status}`, avatarUrl: author.avatarUrl },
+    addCoffeeChat({ partner: { name: displayName(author), role: author.roleOrCompany || `${author.department} · ${author.status}`, avatarUrl: author.avatarUrl },
       topic, message: message.trim(), projectTitle: project.title, slot, durationMin });
     setSent(true);
     setTimeout(() => { setSent(false); setMessage(''); setSlot(''); onSent(); }, 1300);
@@ -33,7 +34,7 @@ export function CoffeeChatModal({ project, onClose, onSent }: { project: Portfol
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-2xl bg-[#E6002D] text-white font-bold text-sm flex items-center justify-center shrink-0 overflow-hidden"><Avatar user={author} /></div>
             <div className="min-w-0">
-              <h2 className="text-sm font-semibold flex items-center gap-1.5"><Coffee className="w-4 h-4 text-[#E6002D]" />{author.realName}님과 커피챗</h2>
+              <h2 className="text-sm font-semibold flex items-center gap-1.5"><Coffee className="w-4 h-4 text-[#E6002D]" />{displayName(author)}님과 커피챗</h2>
               <p className="text-xs text-neutral-500 truncate">「{project.title}」을 보고 신청합니다</p>
             </div>
           </div>

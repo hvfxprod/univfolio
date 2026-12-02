@@ -4,6 +4,7 @@ import { ProjectLinks } from './ProjectLinks';
 import { PortfolioBlocks } from './PortfolioBlocks';
 import React, { useState, useEffect } from 'react';
 import { PortfolioProject, UserProfile } from '../types';
+import { displayName } from '../utils/displayName';
 import { 
   ArrowLeft, 
   Heart, 
@@ -79,11 +80,11 @@ export const PortfolioDetailPage: React.FC<PortfolioDetailPageProps> = ({
             <div className="truncate">
               <div className="flex items-center gap-1.5">
                 <span className="font-semibold text-sm text-[#1D1D1F] truncate">
-                  {project.author.realName}
+                  {displayName(project.author)}
                 </span>
                 <ShieldCheck className="w-4 h-4 text-[#E6002D] shrink-0" />
                 <span className="text-[11px] bg-[#E6002D]/10 text-[#E6002D] font-medium px-2 py-0.5 rounded-full shrink-0">
-                  {project.author.status} • {project.author.matriculationYear}
+                  {project.author.status}
                 </span>
               </div>
               <p className="text-xs text-neutral-400 truncate font-normal">
@@ -261,7 +262,7 @@ export const PortfolioDetailPage: React.FC<PortfolioDetailPageProps> = ({
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <h4 className="text-lg font-semibold text-[#1D1D1F]">
-                      <button onClick={()=>onOpenAuthor(project.author.id)} className="hover:underline cursor-pointer">{project.author.realName}</button>
+                      <button onClick={()=>onOpenAuthor(project.author.id)} className="hover:underline cursor-pointer">{displayName(project.author)}</button>
                     </h4>
                     <ShieldCheck className="w-5 h-5 text-[#E6002D] shrink-0" />
                     <span className="text-[11px] bg-[#E6002D]/10 text-[#E6002D] font-semibold px-2 py-0.5 rounded-full">
@@ -269,7 +270,7 @@ export const PortfolioDetailPage: React.FC<PortfolioDetailPageProps> = ({
                     </span>
                   </div>
                   <p className="text-xs text-neutral-500 font-normal mt-1">
-                    {project.author.university} • {project.author.department} ({project.author.matriculationYear})
+                    {project.author.university} • {project.author.department}
                   </p>
                   {project.author.roleOrCompany && (
                     <p className="text-xs text-[#E6002D] font-medium mt-0.5">
@@ -323,10 +324,10 @@ export const PortfolioDetailPage: React.FC<PortfolioDetailPageProps> = ({
               <div className="border border-black/[0.08] focus-within:border-[#E6002D] rounded-2xl p-3.5 bg-white shadow-xs transition-all">
                 <div className="flex items-center gap-2 mb-2">
                   <span className="text-xs font-semibold text-[#1D1D1F]">
-                    {currentUser.realName}
+                    {displayName(currentUser)}
                   </span>
                   <span className="text-[10px] bg-[#E6002D]/10 text-[#E6002D] font-semibold px-2 py-0.5 rounded-full">
-                    {currentUser.status} • {currentUser.matriculationYear}
+                    {currentUser.status}
                   </span>
                   <span className="text-[11px] text-neutral-400 font-normal">
                     (실명 학적으로 등록됩니다)
@@ -370,11 +371,11 @@ export const PortfolioDetailPage: React.FC<PortfolioDetailPageProps> = ({
                       <div className="flex items-center justify-between gap-2 mb-1">
                         <div className="flex items-center gap-1.5">
                           <span className="font-semibold text-xs text-[#1D1D1F]">
-                            {comment.author.realName}
+                            {displayName(comment.author)}
                           </span>
                           <ShieldCheck className="w-3.5 h-3.5 text-[#E6002D]" />
                           <span className="text-[10px] bg-white border border-black/[0.08] text-[#E6002D] font-medium px-1.5 py-0.2 rounded-full">
-                            {comment.author.status} • {comment.author.matriculationYear}
+                            {comment.author.status}
                           </span>
                           {comment.author.roleOrCompany && (
                             <span className="text-[11px] text-neutral-400 hidden sm:inline font-normal">

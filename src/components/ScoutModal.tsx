@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { PortfolioProject, UserProfile, ScoutOffer } from '../types';
 import { Send, X, ShieldCheck, Check } from 'lucide-react';
+import { displayName } from '../utils/displayName';
 
 interface ScoutModalProps {
   isOpen: boolean;
@@ -66,7 +67,7 @@ export const ScoutModal: React.FC<ScoutModalProps> = ({
                 동문 다이렉트 스카우트 & 커피챗 제안
               </h2>
               <p className="text-xs text-neutral-500 font-normal mt-0.5">
-                수신자: {targetProject.author.realName} ({targetProject.author.department} • {targetProject.author.status})
+                수신자: {displayName(targetProject.author)} ({targetProject.author.department} • {targetProject.author.status})
               </p>
             </div>
           </div>
@@ -159,14 +160,14 @@ export const ScoutModal: React.FC<ScoutModalProps> = ({
           <div className="p-3 bg-[#E6002D]/[0.03] border border-[#E6002D]/15 rounded-2xl flex items-center gap-2.5 text-xs text-neutral-700">
             <ShieldCheck className="w-4 h-4 text-[#E6002D] shrink-0" />
             <span className="font-normal">
-              제안 발송자: <strong className="text-neutral-900 font-semibold">{currentUser.realName}</strong> ({currentUser.department} • {currentUser.status})
+              제안 발송자: <strong className="text-neutral-900 font-semibold">{displayName(currentUser)}</strong> ({currentUser.department} • {currentUser.status})
             </span>
           </div>
 
           {isSent && (
             <div className="p-3 bg-neutral-900 text-white rounded-xl text-xs font-medium flex items-center justify-center gap-2 shadow-sm">
               <Check className="w-4 h-4 text-emerald-400" />
-              {targetProject.author.realName} 학우에게 스카우트 제안이 전송되었습니다!
+              {displayName(targetProject.author)} 학우에게 스카우트 제안이 전송되었습니다!
             </div>
           )}
 

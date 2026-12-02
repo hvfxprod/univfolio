@@ -1,6 +1,7 @@
 import React from 'react';
 import { PortfolioProject } from '../types';
 import { Heart, Eye, ShieldCheck } from 'lucide-react';
+import { displayName } from '../utils/displayName';
 
 interface PortfolioCardProps {
   project: PortfolioProject;
@@ -67,7 +68,7 @@ export const PortfolioCard: React.FC<PortfolioCardProps> = ({
             {project.title}
           </h4>
           <p className="text-xs text-neutral-500 mt-1 line-clamp-1 font-normal">
-            {project.author.realName} • {project.author.department}
+            {displayName(project.author)} • {project.author.department}
           </p>
         </div>
 
@@ -76,7 +77,7 @@ export const PortfolioCard: React.FC<PortfolioCardProps> = ({
           {/* Author with Real Name & Verified status */}
           <div className="flex items-center gap-1.5 min-w-0 pr-2">
             <span className="text-xs font-semibold text-neutral-800 truncate">
-              {project.author.realName}
+              {displayName(project.author)}
             </span>
             <ShieldCheck
               className="w-3.5 h-3.5 text-[#E6002D] shrink-0"
