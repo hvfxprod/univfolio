@@ -1,3 +1,10 @@
+# Cap json-file logs per container (3 x 20 MB) so one noisy service cannot fill the Docker disk.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "3"
+
 services:
   web:
     build:
@@ -10,6 +17,7 @@ services:
       api:
         condition: service_healthy
     restart: unless-stopped
+    logging: *default-logging
   api:
     build:
       context: .
@@ -32,6 +40,7 @@ services:
       db:
         condition: service_healthy
     restart: unless-stopped
+    logging: *default-logging
   db:
     image: postgres:17-alpine
     environment:
@@ -48,6 +57,7 @@ services:
       timeout: 3s
       retries: 20
     restart: unless-stopped
+    logging: *default-logging
   migrate:
     profiles: ["migration"]
     image: univfolio-api:local
@@ -55,6 +65,7 @@ services:
       context: .
       target: api
     user: "0:0"
+    logging: *default-logging
     environment:
       PGHOST: db
       PGDATABASE: univfolio
@@ -80,6 +91,7 @@ services:
       db:
         condition: service_healthy
     restart: unless-stopped
+    logging: *default-logging
   studio:
     image: supabase/studio:2026.10.12-sha-3699278
     healthcheck:
@@ -110,6 +122,7 @@ services:
       ENABLED_FEATURES_LOGS_ALL: "false"
     depends_on: [meta]
     restart: unless-stopped
+    logging: *default-logging
   studio-gateway:
     image: nginx:stable-alpine
     ports:
@@ -121,6 +134,7 @@ services:
       studio:
         condition: service_healthy
     restart: unless-stopped
+    logging: *default-logging
 volumes:
   univfolio_data:
     name: univfolio_data
