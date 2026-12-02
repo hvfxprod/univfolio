@@ -12,6 +12,8 @@ test('accounts name and year edits from Studio update the profile and the member
     const profile = async () => (await db.query("SELECT data FROM records WHERE kind='profiles' AND id=$1", [id])).rows[0].data;
     const restart = async () => { const reopened = await openDatabase(fixture.url); await reopened.close(); };
     assert.deepEqual(await account(), {real_name: '김예술', matriculation_year: '26학번'}, 'signup fills both columns, year derived from the student ID');
+    const typed = await createAccount(db, {email: 'typed@test.com', password: 'Long-test-password-123', realName: '정입학', studentId: 'S-1', department: '음악', matriculationYear: '2019'});
+    assert.equal((await db.query("SELECT data->>'matriculationYear' AS y FROM records WHERE kind='profiles' AND id=$1", [typed])).rows[0].y, '19학번', 'a typed signup year is stored as "19학번"');
 
     await db.query("INSERT INTO records (kind,id,data) VALUES ('jobs','job-1',$1)", [JSON.stringify({id: 'job-1', ownerId: id, postedByAlumni: {name: '김예술', matriculationYear: '26학번', currentPosition: 'PD'}})]);
     await db.query('UPDATE accounts SET real_name=$1, matriculation_year=$2 WHERE id=$3', ['  이서울  ', '2015', id]);

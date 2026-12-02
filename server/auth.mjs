@@ -11,13 +11,15 @@ const digest = value => createHash('sha256').update(value).digest('hex');
 const signup = z.object({email:z.string().trim().email().max(254).transform(v=>v.toLowerCase()),password:z.string().min(12).max(128),realName:z.string().trim().min(1).max(80),studentId:z.string().trim().min(1).max(40),department:z.string().trim().min(1).max(100),matriculationYear:z.string().max(20).default(''),status:z.enum(['재학생','졸업생','수료생','휴학생']).default('재학생')});
 async function hash(password) { const salt=randomBytes(16).toString('hex'); return `${salt}:${Buffer.from(await scrypt(password,salt,64,{N:32768,r:8,p:3,maxmem:64*1024*1024})).toString('hex')}`; }
 async function check(password, stored) { const [salt,key]=stored.split(':'); const actual=await scrypt(password,salt,64,{N:32768,r:8,p:3,maxmem:64*1024*1024}); return timingSafeEqual(Buffer.from(key,'hex'),actual); }
-// "20151234" -> "15학번" for the "학번 이름" label; other ID formats are left for operators to set in Studio.
+// Same rule as univfolio_year_label() in the DB: "15", "2015" and "15학번" all become "15학번".
+const yearLabel = value => { const v=String(value||'').trim(); return /^\d{2}$/.test(v) ? `${v}학번` : /^(19|20)\d{2}$/.test(v) ? `${v.slice(2)}학번` : v; };
+// "20151234" -> "15학번" when no year was given; other ID formats are left for operators to set in Studio.
 const yearFromStudentId = value => { const match=/^20(\d{2})\d{4,}$/.exec(value); return match ? `${match[1]}학번` : ''; };
 export async function createAccount(db,input,admin=false) {
   const data=signup.parse(input);
   if((await db.prepare('SELECT id FROM accounts WHERE email=?').get(data.email))) fail('이미 가입 신청한 이메일입니다.',409);
   const password=await hash(data.password), id=randomUUID();
-  const profile={id,realName:data.realName,studentId:data.studentId,university:'서울예술대학교',department:data.department,matriculationYear:data.matriculationYear||yearFromStudentId(data.studentId),status:data.status,isVerified:false,avatarUrl:'',bio:'',links:{email:data.email}};
+  const profile={id,realName:data.realName,studentId:data.studentId,university:'서울예술대학교',department:data.department,matriculationYear:yearLabel(data.matriculationYear)||yearFromStudentId(data.studentId),status:data.status,isVerified:false,avatarUrl:'',bio:'',links:{email:data.email}};
   await db.transaction(async () => {
     if(admin && (await db.prepare("SELECT 1 FROM accounts WHERE role='admin'").get())) fail('관리자 계정이 이미 있습니다.');
     if((await db.prepare('SELECT id FROM accounts WHERE email=?').get(data.email))) fail('이미 가입 신청한 이메일입니다.',409);
