@@ -18,6 +18,9 @@ import { PortalAuthModal } from './components/PortalAuthModal';
 import { ScoutModal } from './components/ScoutModal';
 import { CareerSection } from './components/CareerSection';
 import { MyPortfolioManager } from './components/MyPortfolioManager';
+import { CoffeeChatModal } from './components/CoffeeChatModal';
+import { CoffeeChatSection } from './components/CoffeeChatSection';
+import { VideoCallRoom } from './components/VideoCallRoom';
 import { CheckCircle2 } from 'lucide-react';
 
 export default function App({initialUser,isAdmin,onLogout,loggingOut,onOpenAdmin,onProfileUpdated}:{initialUser:UserProfile;isAdmin:boolean;onLogout:()=>void;loggingOut:boolean;onOpenAdmin:()=>void;onProfileUpdated:(user:UserProfile)=>void}) {
@@ -47,6 +50,9 @@ export default function App({initialUser,isAdmin,onLogout,loggingOut,onOpenAdmin
   const openEditor=(project?:PortfolioProject)=>openPanel(`${tabPaths[activeTab]}?editor=${encodeURIComponent(project?.id || 'new')}`);
   const openProfile=()=>openAuthorProfile(currentUser.id);
   const [scoutTargetProject, setScoutTargetProject] = useState<PortfolioProject | null>(null);
+  const [coffeeChatProject, setCoffeeChatProject] = useState<PortfolioProject | null>(null);
+  const callId = params.get('call');
+  const joinCall = (id: string) => openPanel(`${tabPaths[activeTab]}?call=${encodeURIComponent(id)}`);
 
   // Toast State
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -120,6 +126,7 @@ export default function App({initialUser,isAdmin,onLogout,loggingOut,onOpenAdmin
         onToggleLike={handleToggleLike}
         onAddComment={handleAddComment}
         onOpenScoutModal={(proj) => setScoutTargetProject(proj)}
+        onOpenCoffeeChat={(proj) => setCoffeeChatProject(proj)}
       />
 
         ) : (
@@ -155,6 +162,9 @@ export default function App({initialUser,isAdmin,onLogout,loggingOut,onOpenAdmin
             onUpdateScoutStatus={handleUpdateScoutStatus}
           />
         )}
+
+        {/* Coffee chat (demo, browser-local) */}
+        {activeTab === 'coffee-chat' && <CoffeeChatSection onJoin={joinCall} />}
 
         {/* Tab 3: My Portfolio & Profile Management */}
         {activeTab === 'my-portfolio' && (
@@ -237,6 +247,14 @@ export default function App({initialUser,isAdmin,onLogout,loggingOut,onOpenAdmin
         currentUser={currentUser}
         onSendScout={handleSendScoutOffer}
       />
+
+      <CoffeeChatModal
+        project={coffeeChatProject}
+        onClose={() => setCoffeeChatProject(null)}
+        onSent={() => { setCoffeeChatProject(null); showToast('커피챗을 신청했습니다. 커피챗 탭에서 확인하세요.'); }}
+      />
+
+      {callId && <VideoCallRoom key={callId} chatId={callId} currentUser={currentUser} onLeave={() => closePanel(tabPaths[activeTab])} />}
     </div>
   );
 }

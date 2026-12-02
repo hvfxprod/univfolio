@@ -24,7 +24,9 @@ export function replacePanel(path: string) {
   window.history.replaceState(window.history.state, '', path);
   window.dispatchEvent(new PopStateEvent('popstate'));
 }
-export const tabPaths = { explore: '/', careers: '/careers', 'my-portfolio': '/my-portfolio' } as const;
-export function tabForPath(path: string): keyof typeof tabPaths {
-  return path.split('?')[0] === '/careers' ? 'careers' : path.split('?')[0] === '/my-portfolio' ? 'my-portfolio' : 'explore';
+export const tabPaths = { explore: '/', careers: '/careers', 'coffee-chat': '/coffee-chat', 'my-portfolio': '/my-portfolio' } as const;
+export type Tab = keyof typeof tabPaths;
+export function tabForPath(path: string): Tab {
+  const pathname = path.split('?')[0];
+  return (Object.keys(tabPaths) as Tab[]).find(tab => tab !== 'explore' && tabPaths[tab] === pathname) || 'explore';
 }

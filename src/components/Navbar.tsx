@@ -2,20 +2,22 @@ import { UniversityBrand } from './UniversityBrand';
 import { Avatar } from './Avatar';
 import React from 'react';
 import { UserProfile } from '../types';
-import { 
-  ShieldCheck, 
+import { Tab } from '../utils/navigation';
+import {
+  ShieldCheck,
   LogOut,
-  Settings, 
-  Briefcase, 
-  Layers, 
-  UserCheck, 
-  Bell
+  Settings,
+  Briefcase,
+  Layers,
+  UserCheck,
+  Bell,
+  Coffee
 } from 'lucide-react';
 
 interface NavbarProps {
   currentUser: UserProfile;
-  activeTab: 'explore' | 'careers' | 'my-portfolio';
-  setActiveTab: (tab: 'explore' | 'careers' | 'my-portfolio') => void;
+  activeTab: Tab;
+  setActiveTab: (tab: Tab) => void;
   onLogout: () => void;
   loggingOut: boolean;
   onOpenAdmin?: () => void;
@@ -69,6 +71,18 @@ export const Navbar: React.FC<NavbarProps> = ({
               <span className="text-[10px] px-1.5 py-0.2 font-semibold bg-[#E6002D] text-white rounded-full">
                 HOT
               </span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab('coffee-chat')}
+              className={`flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                activeTab === 'coffee-chat'
+                  ? 'bg-white text-[#1D1D1F] shadow-[0_1px_4px_rgba(0,0,0,0.08)]'
+                  : 'text-neutral-600 hover:text-[#1D1D1F]'
+              }`}
+            >
+              <Coffee className="w-3.5 h-3.5" />
+              <span>커피챗</span>
             </button>
 
             <button
@@ -146,6 +160,14 @@ export const Navbar: React.FC<NavbarProps> = ({
             }`}
           >
             동문 채용
+          </button>
+          <button
+            onClick={() => setActiveTab('coffee-chat')}
+            className={`py-1 px-2.5 rounded-full transition-colors ${
+              activeTab === 'coffee-chat' ? 'bg-black/[0.08] font-semibold text-[#1D1D1F]' : 'text-neutral-500'
+            }`}
+          >
+            커피챗
           </button>
           <button
             onClick={() => setActiveTab('my-portfolio')}

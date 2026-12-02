@@ -13,8 +13,9 @@ import {
   Calendar, 
   Users, 
   Wrench, 
-  MessageSquare, 
-  CheckCircle2 
+  MessageSquare,
+  CheckCircle2,
+  Coffee
 } from 'lucide-react';
 
 interface PortfolioDetailPageProps {
@@ -25,6 +26,7 @@ interface PortfolioDetailPageProps {
   onToggleLike: (projectId: string) => void;
   onAddComment: (projectId: string, content: string) => Promise<void>;
   onOpenScoutModal: (project: PortfolioProject) => void;
+  onOpenCoffeeChat: (project: PortfolioProject) => void;
 }
 
 export const PortfolioDetailPage: React.FC<PortfolioDetailPageProps> = ({
@@ -35,6 +37,7 @@ export const PortfolioDetailPage: React.FC<PortfolioDetailPageProps> = ({
   onToggleLike,
   onAddComment,
   onOpenScoutModal,
+  onOpenCoffeeChat,
 }) => {
   const [commentInput, setCommentInput] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
@@ -293,6 +296,15 @@ export const PortfolioDetailPage: React.FC<PortfolioDetailPageProps> = ({
                   <Send className="w-4 h-4 shrink-0" />
                   동문 다이렉트 스카우트 제안
                 </button>
+                {project.author.id !== currentUser.id && (
+                  <button
+                    onClick={() => onOpenCoffeeChat(project)}
+                    className="w-full mt-2 bg-white border border-black/10 hover:border-[#E6002D]/40 text-[#1D1D1F] font-semibold text-xs px-6 py-3 rounded-full flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] transition-all"
+                  >
+                    <Coffee className="w-4 h-4 shrink-0 text-[#E6002D]" />
+                    커피챗 · 화상 대화 신청
+                  </button>
+                )}
               </div>
             </div>
           </div>
