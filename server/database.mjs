@@ -13,6 +13,34 @@ CREATE TABLE IF NOT EXISTS admin_totp (account TEXT PRIMARY KEY REFERENCES accou
 CREATE TABLE IF NOT EXISTS auth_limits (key TEXT PRIMARY KEY,count INTEGER NOT NULL,expires BIGINT NOT NULL);
 CREATE TABLE IF NOT EXISTS auth_audit (id TEXT PRIMARY KEY,actor TEXT NOT NULL,target TEXT NOT NULL,action TEXT NOT NULL,reason TEXT NOT NULL,created TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS external_identities (provider TEXT NOT NULL,subject TEXT NOT NULL,account TEXT NOT NULL,verified_at TEXT NOT NULL,PRIMARY KEY(provider,subject),UNIQUE(provider,account));
+-- Operators rename members from the Studio Table Editor by editing accounts.real_name; triggers keep it in step
+-- with the profile JSON (source of truth for every screen) and the name copied onto that member's job posts.
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS real_name TEXT;
+CREATE OR REPLACE FUNCTION univfolio_account_name_to_profile() RETURNS trigger LANGUAGE plpgsql AS $fn$
+BEGIN
+  NEW.real_name := btrim(coalesce(NEW.real_name, ''));
+  IF NEW.real_name = '' THEN RAISE EXCEPTION '이름은 비워 둘 수 없습니다.'; END IF;
+  IF char_length(NEW.real_name) > 80 THEN RAISE EXCEPTION '이름은 80자 이하여야 합니다.'; END IF;
+  UPDATE records SET data = jsonb_set(data, '{realName}', to_jsonb(NEW.real_name))
+    WHERE kind = 'profiles' AND id = NEW.id AND data->>'realName' IS DISTINCT FROM NEW.real_name;
+  UPDATE records SET data = jsonb_set(data, '{postedByAlumni,name}', to_jsonb(NEW.real_name))
+    WHERE kind = 'jobs' AND data->>'ownerId' = NEW.id AND data#>>'{postedByAlumni,name}' IS DISTINCT FROM NEW.real_name;
+  RETURN NEW;
+END $fn$;
+CREATE OR REPLACE TRIGGER accounts_real_name_sync BEFORE UPDATE OF real_name ON accounts
+  FOR EACH ROW WHEN (OLD.real_name IS DISTINCT FROM NEW.real_name) EXECUTE FUNCTION univfolio_account_name_to_profile();
+CREATE OR REPLACE FUNCTION univfolio_profile_name_to_account() RETURNS trigger LANGUAGE plpgsql AS $fn$
+BEGIN
+  -- Skip when the accounts trigger itself rewrote the profile; updating that account row again would conflict.
+  IF pg_trigger_depth() = 1 AND btrim(coalesce(NEW.data->>'realName', '')) <> '' THEN
+    UPDATE accounts SET real_name = btrim(NEW.data->>'realName') WHERE id = NEW.id AND real_name IS DISTINCT FROM btrim(NEW.data->>'realName');
+  END IF;
+  RETURN NULL;
+END $fn$;
+CREATE OR REPLACE TRIGGER records_profile_name_sync AFTER INSERT OR UPDATE OF data ON records
+  FOR EACH ROW WHEN (NEW.kind = 'profiles') EXECUTE FUNCTION univfolio_profile_name_to_account();
+UPDATE accounts a SET real_name = btrim(r.data->>'realName') FROM records r
+  WHERE r.kind = 'profiles' AND r.id = a.id AND btrim(coalesce(r.data->>'realName', '')) <> '' AND a.real_name IS DISTINCT FROM btrim(r.data->>'realName');
 `;
 
 export async function openDatabase(connectionString = process.env.DATABASE_URL) {
